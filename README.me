@@ -1,0 +1,134 @@
+# Web Server using Docker
+
+A simple Nginx web server running inside a Docker container. This project covers Docker basics: building an image, running a container, managing its lifecycle, monitoring its health and troubleshooting problems.
+
+## Project Structure
+
+```
+docker-webserver/
+├── Dockerfile
+├── README.md
+├── screenshots/
+└── site/
+    └── index.html
+```
+
+## Prerequisites
+
+- Docker Desktop installed and running
+- A terminal (Git Bash, PowerShell or VS Code terminal)
+
+Check Docker is ready:
+
+```bash
+docker --version
+docker version
+```
+
+## Dockerfile
+
+```dockerfile
+FROM nginx:1.27-alpine
+COPY site/ /usr/share/nginx/html/
+EXPOSE 80
+HEALTHCHECK --interval=30s --timeout=3s --retries=3 CMD wget -q --spider http://localhost/ || exit 1
+```
+
+| Instruction | Purpose |
+|-------------|---------|
+| `FROM` | Uses the lightweight Nginx Alpine image as the base |
+| `COPY` | Copies my web page into Nginx's web root |
+| `EXPOSE` | Documents that the container listens on port 80 |
+| `HEALTHCHECK` | Lets Docker test whether the web server is responding |
+
+## Build and Run
+
+```bash
+# Build the image
+docker build -t my-web:1.0 .
+
+# Run the container (host port 8080 -> container port 80)
+docker run -d --name web -p 8080:80 my-web:1.0
+```
+
+Open **http://localhost:8080** in a browser. The page shows: **Hello from Docker + Nginx**.
+
+![Web page running](screenshots/01-webpage.png)
+
+## Container Lifecycle Commands
+
+```bash
+docker ps              # list running containers
+docker stop web        # stop the container
+docker ps -a           # list all containers, including stopped ones
+docker start web       # start it again
+docker restart web     # restart it
+docker rm -f web       # force remove the container
+docker images          # list images
+```
+
+![Lifecycle commands](screenshots/02-lifecycle.png)
+
+## Monitoring and Troubleshooting
+
+```bash
+docker logs web                      # view container logs
+docker stats --no-stream web         # CPU and memory usage
+docker top web                       # processes inside the container
+docker exec web ls /usr/share/nginx/html   # run a command inside the container
+docker exec -it web sh               # open a shell inside the container
+docker inspect web                   # full container details
+```
+
+![Logs and stats](screenshots/03-monitoring.png)
+
+### Health Check
+
+```bash
+docker inspect --format='{{.State.Health.Status}}' web
+```
+
+Expected output after about 30 seconds: `healthy`
+
+![Health check](screenshots/04-health.png)
+
+### Problems I ran into and how I fixed them
+
+| Problem | Cause | Fix |
+|---------|-------|-----|
+| `failed to connect to the docker API` | Docker Desktop was not running | Opened Docker Desktop and waited for "Engine running" |
+| Browser showed the default "Welcome to nginx!" page | My page was saved as `html` instead of `index.html` | Renamed it to `index.html`, then rebuilt the image |
+| Port already in use when starting a second container | Port 8080 was taken by the first container | Ran the second container on another port: `-p 8081:80` |
+
+Port conflict example:
+
+```bash
+docker run -d --name web2 -p 8080:80 my-web:1.0     # fails: port already allocated
+docker rm -f web2
+docker run -d --name web2 -p 8081:80 my-web:1.0     # works on http://localhost:8081
+```
+
+![Port conflict](screenshots/05-port-conflict.png)
+
+## Best Practices Used
+
+- A small base image (`nginx:alpine`) for a smaller and faster image
+- A pinned image version (`1.27-alpine`) instead of `latest` for repeatable builds
+- A `HEALTHCHECK` so Docker can monitor the container
+- A named container (`--name web`) for easier management
+- Detached mode (`-d`) so the container runs in the background
+
+## Clean Up
+
+```bash
+docker rm -f web web2
+docker rmi my-web:1.0
+```
+
+## What I Learned
+
+- How to write a Dockerfile and build an image
+- How to run a container and map ports
+- How to manage the container lifecycle (start, stop, restart, remove)
+- How to monitor containers with logs, stats and health checks
+- How to troubleshoot common Docker errors
